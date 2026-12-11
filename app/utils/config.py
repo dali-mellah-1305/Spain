@@ -24,19 +24,7 @@ manage for three of the segment hues.
 """
 from __future__ import annotations
 
-from pathlib import Path
-
-APP_DIR = Path(__file__).resolve().parents[1]
-ROOT = APP_DIR.parent
-
-#: Where to look for data, best first. ``data/clean/`` is what
-#: ``src/clean_data.py`` writes and is the only directory the app is designed
-#: against; the others are fallbacks so the app still starts on a fresh
-#: checkout that has not run the cleaner yet (it then shows a warning).
-DATA_DIR_CANDIDATES = [ROOT / "data" / "clean", ROOT / "data" / "final", ROOT / "Data"]
-
 APP_TITLE = "Spain's Evolution"
-APP_SUBTITLE = "Luis Enrique → Luis de la Fuente · 25 matches, four tournaments"
 
 ERAS = ["Luis Enrique", "Luis de la Fuente"]
 ERA_SHORT = {"Luis Enrique": "Enrique", "Luis de la Fuente": "De la Fuente"}
@@ -51,8 +39,6 @@ TOURNAMENT_ERA = {
     "EURO2020": "Luis Enrique", "WC2022": "Luis Enrique",
     "EURO2024": "Luis de la Fuente", "WC2026": "Luis de la Fuente",
 }
-ROUND_ORDER = ["Group Stage", "Round of 32", "Round of 16", "Quarter-finals",
-               "Semi-finals", "Final"]
 
 # --------------------------------------------------------------------------- #
 # Design tokens
@@ -143,27 +129,13 @@ def tournament_label(code: str) -> str:
 # processed there, so emphasis is written as <strong>, not as asterisks.
 # --------------------------------------------------------------------------- #
 
+
 NOTE_POSSESSION = (
-    "Possession here is a <strong>proxy, not the broadcast statistic</strong> — "
-    "and the two sources compute it differently: share of possession chains for "
-    "the 17 StatsBomb matches, share of on-ball touches for the 8 WC 2026 "
-    "matches. Read cross-tournament possession as directional, not exact."
-)
-NOTE_XG_PROXY = (
-    "World Cup 2026 has no official xG. Those shots use a distance/angle "
-    "logistic model (5-fold CV log-loss 0.28, correlation 0.86 with real "
-    "StatsBomb xG). <strong>Estimated</strong> and <strong>official</strong> "
-    "values are distinguished everywhere they appear — they are never blended "
-    "silently."
-)
-NOTE_CARRIES = (
-    "Ball carries exist for the 17 StatsBomb matches only — Opta's taxonomy, "
-    "which backs World Cup 2026, has no discrete carry event. The 8 WC 2026 "
-    "matches are <strong>absent from carry figures, not zero</strong>."
+    "Possession is Spain's share of both teams' attempted passes. The same "
+    "definition is used for every match."
 )
 NOTE_SAMPLE = (
-    "10 matches against 15 is a small, unequal sample. Every difference below "
-    "is directional evidence about two periods, not a demonstrated effect of "
-    "the change in manager — squad, opponents and competition depth all moved "
-    "at the same time."
+    "Unequal samples, opponents, squads and tournament stages can shape these "
+    "differences. Treat them as trends across two periods. The data cannot "
+    "isolate the effect of either manager."
 )

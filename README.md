@@ -6,9 +6,11 @@ Event-level dataset + first-pass EDA covering every Spain men's national team ma
 
 ## Project status
 
-Done: data collection (25 matches, event-level), an xG proxy model for the 8 matches missing official xG, team-level EDA (absolute + per-90, by tournament and by era), 6 core visualizations, a **cleaning + validation pass** (`src/clean_data.py` → `data/clean/`, see §7), and the **Streamlit dashboard** (`app/`, see §8) — which also covers the player-level analysis and the final-third/penalty-area entry maps that were previously outstanding.
-
-Not yet done: possession-sequence chains (needs a `possessions.csv` that the WC2026 source cannot support like-for-like — see §5), and the 01–07 notebook sequence from the original project spec (this pass used plain scripts instead, listed in §6).
+The Streamlit dashboard reads the harmonised match and event data in
+`Data/processed/`. See the [dataset dictionary](README_dataset.md), the
+[dashboard guide](app/README.md) and the [dashboard section](#8-the-dashboard).
+The older analysis, collected tables and cleaning notes below document the
+original export.
 
 ## 1. Data sources
 
@@ -19,7 +21,7 @@ Not yet done: possession-sequence chains (needs a `possessions.csv` that the WC2
 | FBref | (attempted) | — | Aggregate box-score stats | **Not used** — FBref rate-limited/blocked automated access during this collection (its own anti-scraping policy caps external requests). It also only exposes aggregate per-match stats, not event coordinates, so it could not have supplied the pass-map/shot-map/passing-network data the project needs anyway. |
 | Wikipedia / ESPN / Goal.com / press reports | All 4 | — | Used only to confirm match dates, opponents, scorelines, venues, and manager-tenure boundaries for `matches.csv` — cross-checked against the goal events actually present in the StatsBomb/WhoScored data (see §4). | — |
 
-**Source per match.** The dashboard's match table (Overview page) no longer shows a "Data source" column; the mapping is by tournament, with no exceptions:
+Each tournament uses the same provider for all its matches.
 
 | Tournament | Era | Spain matches | Data source |
 |---|---|---|---|
@@ -28,9 +30,7 @@ Not yet done: possession-sequence chains (needs a `possessions.csv` that the WC2
 | EURO 2024 | Luis de la Fuente | 7 | StatsBomb |
 | World Cup 2026 | Luis de la Fuente | 8 | WhoScored (nlbair/wc2026-events) |
 
-**In short** (this line used to close every dashboard page): event data is StatsBomb Open Data (EURO 2020, World Cup 2022, EURO 2024) and nlbair/wc2026-events, WhoScored-sourced (World Cup 2026). Possession is a proxy; World Cup 2026 xG is model-estimated. See `data/clean/data_quality_report.md` for every cleaning rule and consistency check applied to the underlying tables.
-
-No data was fabricated. Where a variable is not available from either source (see §3), it is left blank (`NaN`), not estimated.
+For the current definitions and source coverage, see the [dataset dictionary](README_dataset.md).
 
 ## 2. Coverage
 
@@ -40,7 +40,9 @@ No data was fabricated. Where a variable is not available from either source (se
 
 ## 3. Files
 
-The collected tables live in `Data/`. **`src/clean_data.py` reads them and writes analysis-ready copies to `data/clean/`** — same rows, harmonised vocabularies and extra derived columns, plus a quality report (§7). The dashboard reads `data/clean/`; anything computing from the raw tables should read §5 first.
+The current dashboard uses `Data/processed/spain_matches.csv` and
+`Data/processed/spain_events.csv`. The collected tables listed below are
+historical inputs. The original cleaner is archived under `legacy/`.
 
 - `matches.csv` — one row per match: date, competition, round, opponent, score, manager/era, venue, extra time/penalties, and which source+match id backs it.
 - `team_stats.csv` — one row per team per match: possession proxy, passing, shooting, progression, and defensive aggregates (see §5 for the possession caveat).
@@ -67,18 +69,18 @@ All of `passes.csv`/`shots.csv`/`carries.csv`/`defensive_actions.csv` also carry
 ## 5. Known limitations — read before analyzing
 
 - **Two different coordinate systems.** StatsBomb: 0–120 (x) × 0–80 (y). WC2026/Opta: 0–100 × 0–100. Both are kept in their **native units** (`coord_system` column tags each row) rather than silently rescaled. Use `normalized_x`/`normalized_y` for anything that mixes the two sources.
-  - **Attacking direction: resolved.** This section previously warned that StatsBomb lets teams switch attacking direction at half-time, so combining the sources would need a direction-normalisation step. Checked directly against the data (and asserted by `src/clean_data.py`): Spain's shot x-coordinates average 86.6 / 87.4 / 87.4 / 89.5 across periods 1–4 in the StatsBomb matches and 84.2 / 83.6 in the WC2026 matches — **both sources already record the attacking team moving left→right in every period**, so no flip is required and `normalized_x`/`normalized_y` can be overlaid directly. (The one Spain "shot" at x = 2.5 is the Al-Tambakti own goal, taken at the other end and credited to Spain — which is why own goals are excluded from shot maps.)
+  - **Attacking direction: resolved.** This section previously warned that StatsBomb lets teams switch attacking direction at half-time, so combining the sources would need a direction-normalisation step. Checked directly against the data (and asserted by `legacy/clean_data.py`): Spain's shot x-coordinates average 86.6 / 87.4 / 87.4 / 89.5 across periods 1–4 in the StatsBomb matches and 84.2 / 83.6 in the WC2026 matches — **both sources already record the attacking team moving left→right in every period**, so no flip is required and `normalized_x`/`normalized_y` can be overlaid directly. (The one Spain "shot" at x = 2.5 is the Al-Tambakti own goal, taken at the other end and credited to Spain — which is why own goals are excluded from shot maps.)
   - The normalised values are square (0–100 on both axes), which is not the shape of a pitch: plotted as-is, the pitch comes out as tall as it is wide. Map them onto real proportions (105 × 68) before drawing, as `app/utils/charts_mplsoccer.py` does.
 - **Possession % is a proxy, not the official broadcast stat**, and the two sources use *different* proxies (documented per-row in `possession_proxy_method`): StatsBomb matches use "share of possession chains"; WC2026 matches use "share of on-ball touches." Treat cross-tournament possession comparisons as directional, not exact.
 - **xG**: real StatsBomb xG covers the 17 StatsBomb matches. For the 8 WC2026 matches (no official xG available), `shots.csv` adds an `xg_proxy` column from a simple logistic-regression model (distance + shot angle + header + set-piece flags) trained on the 449 non-penalty StatsBomb shots (5-fold CV log-loss 0.28; proxy probabilities correlate 0.86 with real StatsBomb xG on the training data). Penalties get a fixed 0.79 (standard penalty conversion rate) wherever no official xG exists. `xg_combined` = real xG where available, else the proxy; `xg_source` says which. `team_stats.csv`/`player_stats.csv`/`players.csv`'s `xg` column uses this combined value, tagged via `xg_note` as `official` or `estimated`. **Treat WC2026 xG figures as directional estimates, not ground truth.**
 - **Carries only exist for the 17 StatsBomb matches** (see §3) — `carries.csv` has no WC2026 rows, and WC2026 rows in `player_stats.csv`/`players.csv` show `carries`/`progressive_carries` as blank, not zero.
 - **Minutes played are approximate**, derived from starting-XI/substitution events (StatsBomb) or `SubstitutionOn`/`SubstitutionOff` events (WC2026); red-card send-offs and stoppage-time nuances are not separately reconciled.
 - **No possession-sequence table** (`possessions.csv`) is included in this pass — StatsBomb's `possession` chain id would support one for the 17 StatsBomb matches, but Opta's taxonomy has no equivalent chain id for WC2026, so a like-for-like version across all 25 matches needs a bit more derivation work than this collection pass covered. `passes.csv`/`shots.csv` retain minute/second ordering so a chain table can still be built later.
-- Two players in `player_stats.csv` retain their raw StatsBomb full name (`player_canonical` unmapped) where the corresponding common name used by the WC2026 source could not be confirmed with confidence. `src/clean_data.py` resolves one of them ("José Luis Sanmartín Mato" → "Joselu") and leaves "Robin Le Normand", which already *is* the common name, alone.
+- Two players in `player_stats.csv` retain their raw StatsBomb full name (`player_canonical` unmapped) where the corresponding common name used by the WC2026 source could not be confirmed with confidence. `legacy/clean_data.py` resolves one of them ("José Luis Sanmartín Mato" → "Joselu") and leaves "Robin Le Normand", which already *is* the common name, alone.
 
 ### Defects in the collected files, and where they are fixed
 
-Found while building the cleaning pass. `src/clean_data.py` repairs all of these in `data/clean/`; they are still present in `Data/`.
+Found while building the cleaning pass. `legacy/clean_data.py` repairs all of these in `data/clean/`; they are still present in `Data/`.
 
 | Defect | Extent |
 |---|---|
@@ -106,10 +108,10 @@ All source files are the original open-data JSON (StatsBomb) and CSV (WC2026) �
 9. `viz_01_eda_charts.py`, `viz_02_shot_maps.py`, `viz_03_heatmaps.py`, `viz_04_passing_networks.py` — write `visualizations/*.png` (uses `viz_common.py` for the shared color palette)
 10. `clean_data.py` — reads `Data/*.csv`, writes `data/clean/*.csv` + the quality report (§7)
 
-## 7. Cleaning & validation
+## 7. Historical cleaning & validation
 
 ```bash
-python src/clean_data.py
+python legacy/clean_data.py
 ```
 
 Reads `Data/`, writes `data/clean/` plus `data_quality_report.md` and `.json`. Row counts are unchanged; columns grow (for example `shots.csv` 27 → 49) with harmonised vocabularies and derived conveniences.
@@ -139,6 +141,11 @@ pip install -r app/requirements.txt
 streamlit run app/streamlit_app.py
 ```
 
-Nine pages over `data/clean/` — an orientation page plus eight of the nine in the architecture diagram (Overview, the two manager pages, Passing, Shooting, Possession, Final Third, Players), with era/tournament/opponent/round/player filters shared across all of them. The diagram's ninth page, Match Explorer, was built and then removed. See [`app/README.md`](app/README.md) for the module layout, the charting rules, and where it departs from the diagram.
+The sidebar opens the nine dashboard pages. The dashboard uses pass-share
+possession, one xG model for era comparisons and the recorded
+match duration for per-90 rates. See the [app guide](app/README.md).
 
-The dashboard surfaces this README's §5 rather than hiding it: possession is labelled a proxy before its first figure, estimated xG is drawn differently from official xG and never blended into it, and carry-based figures report how many of the selected matches actually have carry data.
+```bash
+python scripts/validate.py data/processed
+python -m pytest -q tests/test_metrics.py
+```

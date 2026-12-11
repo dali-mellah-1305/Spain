@@ -119,10 +119,7 @@ def era_comparison_bars(comparison: pd.DataFrame, *, title: str = "",
                         ) -> go.Figure:
     """Paired horizontal bars, one metric per row, **each row on its own scale**.
 
-    The metrics here run from 823 passes per 90 down to 0.098 xG per shot. On a
-    single shared axis the pass rows would be the only visible bars and every
-    other row would collapse to a sliver — a chart that hides thirteen of its
-    fourteen findings. So each row is scaled to the larger of its own two
+    Each row is scaled to the larger of its own two
     values: bar *length within a row* is the ratio between the eras, the real
     magnitudes are written on the bars, and the axis carries no ticks because
     comparing a length in one row to a length in another would mean nothing.
@@ -145,7 +142,7 @@ def era_comparison_bars(comparison: pd.DataFrame, *, title: str = "",
     for era in C.ERAS:
         values = df[era]
         scaled = (values / row_max * 100).fillna(0)
-        text = [f"{_fmt(v, int(d))}{u}" for v, d, u in
+        text = [f"{_fmt(v, int(d))}{u}" if pd.notna(v) else "—" for v, d, u in
                 zip(values, df["decimals"], df["unit"])]
         matches_col = f"matches_{'enrique' if era == C.ERAS[0] else 'fuente'}"
         fig.add_trace(go.Bar(
@@ -188,38 +185,32 @@ def era_comparison_bars(comparison: pd.DataFrame, *, title: str = "",
 
 def change_lollipop(comparison: pd.DataFrame, *, title: str = "",
                     subtitle: str = "") -> go.Figure:
-    """Percentage change per metric, signed, as a stem and a dot.
-
-    The dot sits at the value, the stem ties it to the zero line, and the sign
-    is written on the label — so the direction survives in greyscale. Colour
-    reinforces whether the movement is favourable, which is a separate judgement
-    from its direction and is why ``higher_is_better`` is carried in the frame.
-    """
-    df = comparison.dropna(subset=["change_pct"]).copy()
+    """Signed changes with an explicit unit for every label and hover value."""
+    df = comparison.dropna(subset=["change"]).sort_values("change")
     if df.empty:
         return _finish(go.Figure(), title=title, subtitle=subtitle)
-    df = df.sort_values("change_pct")
-    favourable = np.where(df["higher_is_better"], df["change_pct"] > 0,
-                          df["change_pct"] < 0)
-    colors = [C.GOOD if f else C.CRITICAL for f in favourable]
-
+    colors = [
+        C.INK_MUTED if pd.isna(direction) or value == 0
+        else (C.GOOD if (value > 0) == direction else C.CRITICAL)
+        for value, direction in zip(df["change"], df["higher_is_better"])
+    ]
+    labels = [f"{value:+.1f}{unit}" for value, unit in zip(df["change"], df["change_unit"])]
     fig = go.Figure()
-    for label, value, color in zip(df["label"], df["change_pct"], colors):
-        fig.add_shape(type="line", x0=0, x1=value, y0=label, y1=label,
+    for name, value, color in zip(df["label"], df["change"], colors):
+        fig.add_shape(type="line", x0=0, x1=value, y0=name, y1=name,
                       line=dict(color=color, width=2), layer="below")
     fig.add_trace(go.Scatter(
-        x=df["change_pct"], y=df["label"], mode="markers+text",
+        x=df["change"], y=df["label"], mode="markers+text",
         marker=dict(size=13, color=colors, line=dict(color=C.SURFACE, width=2)),
-        text=[f"{v:+.1f}%" for v in df["change_pct"]],
-        textposition=["middle left" if v < 0 else "middle right"
-                      for v in df["change_pct"]],
+        text=labels, textposition=["middle left" if v < 0 else "middle right"
+                                   for v in df["change"]],
         textfont=dict(size=11, color=C.INK_2, family=C.FONT),
-        hovertemplate="<b>%{y}</b><br>%{x:+.1f}% under De la Fuente<extra></extra>",
+        hovertemplate="<b>%{y}</b><br>%{text} under De la Fuente<extra></extra>",
         showlegend=False, cliponaxis=False,
     ))
     fig.add_vline(x=0, line=dict(color=C.AXIS, width=1.5))
-    span = max(abs(df["change_pct"].min()), abs(df["change_pct"].max())) * 1.38
-    fig.update_xaxes(range=[-span, span], ticksuffix="%", showline=False)
+    span = max(1, df["change"].abs().max() * 1.38)
+    fig.update_xaxes(range=[-span, span], showline=False)
     fig.update_yaxes(tickfont=dict(size=12, color=C.INK))
     return _finish(fig, title=title, subtitle=subtitle,
                    height=max(250, 36 * len(df) + 90), ygrid=False, xgrid=True)
@@ -272,8 +263,8 @@ def match_trend(timeline: pd.DataFrame, metric: str, *, label: str,
                         line=dict(color=C.SURFACE, width=2)),
             customdata=np.stack([
                 subset["opponent"], subset["tournament"].astype(str),
-                subset["round"].astype(str), subset["match_result"],
-                subset["match_spain_score"], subset["match_opp_score"]], -1),
+                subset["round"].astype(str), subset["result"],
+                subset["goals_for"], subset["goals_against"]], -1),
             hovertemplate=(
                 f"<b>%{{customdata[0]}}</b> · %{{customdata[1]}} %{{customdata[2]}}"
                 f"<br>Spain %{{customdata[4]}}–%{{customdata[5]}} (%{{customdata[3]}})"
@@ -428,12 +419,12 @@ def xg_vs_goals(timeline: pd.DataFrame, *, title: str = "",
         subset = df[df["era"] == era].copy()
         if subset.empty:
             continue
-        subset["cum_goals"] = subset["goals"].cumsum()
-        subset["cum_xg"] = subset["xg"].cumsum()
+        subset["cum_goals"] = subset["goals_non_og"].cumsum()
+        subset["cum_xg"] = subset["xg_model"].cumsum()
         color = C.era_color(era)
         fig.add_trace(go.Scatter(
             x=subset["n"], y=subset["cum_xg"], mode="lines",
-            name=f"{C.ERA_SHORT[era]} — xG", line=dict(color=color, width=2, dash="dot"),
+            name=f"{C.ERA_SHORT[era]} — model xG", line=dict(color=color, width=2, dash="dot"),
             hovertemplate="Cumulative xG: <b>%{y:.2f}</b><extra></extra>"))
         fig.add_trace(go.Scatter(
             x=subset["n"], y=subset["cum_goals"], mode="lines",
@@ -445,37 +436,6 @@ def xg_vs_goals(timeline: pd.DataFrame, *, title: str = "",
     return _finish(fig, title=title, subtitle=subtitle, height=380, showlegend=True,
                    hovermode="x unified")
 
-
-def xg_histogram(shots: pd.DataFrame, *, title: str = "",
-                 subtitle: str = "") -> go.Figure:
-    """Distribution of shot quality, split by era.
-
-    Overlaid rather than stacked, at partial opacity, because the question is
-    where each era's shots sit on the quality scale — not what they sum to.
-    """
-    if shots.empty:
-        return _finish(go.Figure(), title=title, subtitle=subtitle)
-    fig = go.Figure()
-    for era in C.ERAS:
-        subset = shots[(shots["era"] == era) & shots["xg_combined"].notna()]
-        if subset.empty:
-            continue
-        fig.add_trace(go.Histogram(
-            x=subset["xg_combined"], name=era, nbinsx=26,
-            marker=dict(color=C.era_color(era), line=dict(color=C.SURFACE, width=1.5)),
-            opacity=0.72, histnorm="percent",
-            hovertemplate=("<b>" + era + "</b><br>xG %{x}<br>"
-                           "%{y:.1f}% of that era's shots<extra></extra>"),
-        ))
-    fig.update_layout(barmode="overlay", bargap=0.06)
-    fig.update_xaxes(title="xG of the shot (chance quality)")
-    fig.update_yaxes(title="Share of the era's shots", ticksuffix="%")
-    return _finish(fig, title=title, subtitle=subtitle, height=340, showlegend=True)
-
-
-# --------------------------------------------------------------------------- #
-# Players
-# --------------------------------------------------------------------------- #
 
 def player_era_bars(split: pd.DataFrame, metrics: Sequence[str],
                     labels: Sequence[str], *, title: str = "",
@@ -586,71 +546,6 @@ def player_radar(radar: pd.DataFrame, *, kind: str = "radar", title: str = "",
     return fig
 
 
-def player_scatter(players: pd.DataFrame, x: str, y: str, *, x_label: str,
-                   y_label: str, size: Optional[str] = None,
-                   title: str = "", subtitle: str = "",
-                   highlight: Sequence[str] = ()) -> go.Figure:
-    """Squad scatter, coloured by which era(s) a player appeared in.
-
-    Three categories only — Enrique only, both, De la Fuente only — which is
-    inside the three-series cap that the palette clears on the all-pairs test
-    that scatter plots require.
-    """
-    if players.empty:
-        return _finish(go.Figure(), title=title, subtitle=subtitle)
-    df = players.dropna(subset=[x, y]).copy()
-    if df.empty:
-        return _finish(go.Figure(), title=title, subtitle=subtitle)
-
-    def group_of(eras: str) -> str:
-        if "," in str(eras):
-            return "Both managers"
-        return f"{eras} only"
-
-    df["group"] = df["eras"].map(group_of)
-    group_colors = {
-        f"{C.ERAS[0]} only": C.era_color(C.ERAS[0]),
-        "Both managers": C.SERIES[2],
-        f"{C.ERAS[1]} only": C.era_color(C.ERAS[1]),
-    }
-    sizes = (df[size].fillna(0) if size and size in df.columns
-             else pd.Series(1, index=df.index))
-    scale = 30 / max(sizes.max(), 1)
-
-    fig = go.Figure()
-    for group, color in group_colors.items():
-        subset = df[df["group"] == group]
-        if subset.empty:
-            continue
-        subset_sizes = (subset[size].fillna(0) * scale + 9 if size in subset.columns
-                        else pd.Series(11, index=subset.index))
-        fig.add_trace(go.Scatter(
-            x=subset[x], y=subset[y], mode="markers", name=group,
-            marker=dict(size=subset_sizes, color=color, opacity=0.82,
-                        line=dict(color=C.SURFACE, width=2)),
-            customdata=np.stack([subset["player_canonical"],
-                                 subset["matches_played"],
-                                 subset["minutes_played_total"]], -1),
-            hovertemplate=(f"<b>%{{customdata[0]}}</b><br>{x_label}: %{{x:,.2f}}"
-                           f"<br>{y_label}: %{{y:,.2f}}"
-                           "<br><span style='color:#898781'>%{customdata[1]} matches, "
-                           "%{customdata[2]:,.0f} min</span><extra></extra>"),
-        ))
-
-    # Name only the handful worth naming; a label on every point is noise.
-    named = df[df["player_canonical"].isin(highlight)] if len(highlight) else \
-        df.nlargest(min(6, len(df)), y)
-    if not named.empty:
-        fig.add_trace(go.Scatter(
-            x=named[x], y=named[y], mode="text", text=named["player_canonical"],
-            textposition="top center", showlegend=False, hoverinfo="skip",
-            textfont=dict(size=11, color=C.INK, family=C.FONT), cliponaxis=False))
-
-    fig.update_xaxes(title=x_label, showgrid=True, gridcolor=C.GRID)
-    fig.update_yaxes(title=y_label)
-    return _finish(fig, title=title, subtitle=subtitle, height=470, showlegend=True)
-
-
 def horizontal_ranking(df: pd.DataFrame, *, label_col: str, value_col: str,
                        color_col: Optional[str] = None, unit: str = "",
                        decimals: int = 1, title: str = "", subtitle: str = "",
@@ -693,14 +588,14 @@ def possession_vs_metric(spain: pd.DataFrame, metric: str, *, label: str,
     """
     if spain.empty or metric not in spain.columns:
         return _finish(go.Figure(), title=title, subtitle=subtitle)
-    df = spain.dropna(subset=["possession_pct_proxy", metric])
+    df = spain.dropna(subset=["possession_pass_share", metric])
     fig = go.Figure()
     for era in C.ERAS:
         subset = df[df["era"] == era]
         if subset.empty:
             continue
         fig.add_trace(go.Scatter(
-            x=subset["possession_pct_proxy"], y=subset[metric], mode="markers",
+            x=subset["possession_pass_share"], y=subset[metric], mode="markers",
             name=era,
             marker=dict(size=13, color=C.era_color(era), opacity=0.85,
                         line=dict(color=C.SURFACE, width=2)),

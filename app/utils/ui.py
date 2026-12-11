@@ -2,7 +2,7 @@
 """
 Presentation layer: the stylesheet, plus the small set of components every page
 is assembled from (page header, section rule, KPI card, delta chip, provenance
-badge, coverage notice, table view).
+notice, table view).
 
 Pages call these instead of writing their own markup, so spacing, type scale and
 colour stay identical across every page. Nothing here loads data or computes a
@@ -16,7 +16,7 @@ from typing import Optional, Sequence
 import pandas as pd
 import streamlit as st
 
-from . import config as C
+from . import config as C, metrics as M
 
 # --------------------------------------------------------------------------- #
 # Stylesheet
@@ -143,25 +143,6 @@ _CSS = f"""
   .chip.flat {{ color: var(--ink-2); background: rgba(255,255,255,.07); }}
   .chip .arw {{ font-size: .72rem; line-height: 1; }}
 
-  /* ---------------- badges ---------------- */
-  .badge {{
-    display: inline-flex; align-items: center; gap: .3rem;
-    font-size: .705rem; font-weight: 620; letter-spacing: .012em;
-    border-radius: 5px; padding: .17rem .46rem; margin: 0 .3rem .3rem 0;
-    border: 1px solid var(--border); color: var(--ink-2); background: var(--surface);
-    white-space: nowrap;
-  }}
-  .badge .dot {{
-    width: 7px; height: 7px; border-radius: 50%; flex: 0 0 7px;
-    background: var(--dot, var(--muted));
-  }}
-  /* On dark the badge text takes a light step of its own hue, not a dark one —
-     #0d366b on near-black is unreadable. */
-  .badge.official  {{ color: #9ec5f4; background: rgba(57,135,229,.16);
-                      border-color: rgba(57,135,229,.34); }}
-  .badge.estimated {{ color: #f7bda2; background: rgba(217,89,38,.18);
-                      border-color: rgba(217,89,38,.36); }}
-
   /* ---------------- notice ---------------- */
   .notice {{
     background: var(--surface); border: 1px solid var(--border);
@@ -188,7 +169,7 @@ _CSS = f"""
   /* ---------------- match result pills ---------------- */
   .form {{ display: flex; gap: .26rem; flex-wrap: wrap; align-items: center; }}
   .form .r {{
-    width: 1.42rem; height: 1.42rem; border-radius: 5px;
+    min-width: 1.55rem; height: 1.42rem; padding: 0 .35rem; border-radius: 5px;
     display: inline-flex; align-items: center; justify-content: center;
     font-size: .715rem; font-weight: 700; color: #fff;
   }}
@@ -301,7 +282,7 @@ def section(title: str, note: str = "", accent: Optional[str] = None) -> None:
 
 
 def _fmt(value, decimals: int = 1) -> str:
-    if value is None or (isinstance(value, float) and pd.isna(value)):
+    if pd.isna(value):
         return "—"
     if isinstance(value, str):
         return value
@@ -310,7 +291,7 @@ def _fmt(value, decimals: int = 1) -> str:
     return f"{value:,.{decimals}f}"
 
 
-def delta_chip(pct: Optional[float], *, higher_is_better: bool = True,
+def delta_chip(pct: Optional[float], *, higher_is_better: bool | None = None,
                suffix: str = " vs Enrique", delta_unit: str = "%") -> str:
     """Signed change as an arrow + number + unit.
 
@@ -330,7 +311,7 @@ def delta_chip(pct: Optional[float], *, higher_is_better: bool = True,
                 f"no change{suffix}</span>")
     up = pct > 0
     good = up if higher_is_better else not up
-    cls = "up" if good else "down"
+    cls = "flat" if higher_is_better is None else ("up" if good else "down")
     arrow = "▲" if up else "▼"
     return (f'<span class="chip {cls}"><span class="arw">{arrow}</span>'
             f"{abs(pct):,.1f}{delta_unit}{suffix}</span>")
@@ -338,7 +319,7 @@ def delta_chip(pct: Optional[float], *, higher_is_better: bool = True,
 
 def kpi(label: str, value, *, unit: str = "", decimals: int = 1,
         sub: str = "", accent: Optional[str] = None,
-        delta_pct: Optional[float] = None, higher_is_better: bool = True,
+        delta_pct: Optional[float] = None, higher_is_better: bool | None = None,
         delta_suffix: str = " vs Enrique", delta_unit: str = "%") -> None:
     """One metric card. ``value`` of ``None``/NaN renders as an em dash."""
     unit_html = f'<span class="unit">{html.escape(unit)}</span>' if unit else ""
@@ -352,6 +333,17 @@ def kpi(label: str, value, *, unit: str = "", decimals: int = 1,
         f'<span class="val">{_fmt(value, decimals)}{unit_html}</span>'
         f"{chip}{sub_html}</div>",
         unsafe_allow_html=True)
+
+
+def metric_card(comparison: pd.DataFrame, metric: str, era: str, *,
+                sub: str = "", compare: bool = False) -> dict:
+    row = comparison.loc[metric]
+    return dict(
+        label=row["label"], value=row[era], unit=row["unit"],
+        decimals=row["decimals"], accent=C.era_color(era), sub=sub,
+        delta_pct=row["change"] if compare else None,
+        delta_unit=row["change_unit"], higher_is_better=row["higher_is_better"],
+    )
 
 
 def kpi_row(cards: Sequence[dict], per_row: int = 4) -> None:
@@ -375,22 +367,6 @@ def notice(body: str, *, kind: str = "note", label: Optional[str] = None) -> Non
         unsafe_allow_html=True)
 
 
-def xg_badge(quality: str) -> str:
-    """``official`` / ``estimated`` pill for xG provenance."""
-    q = (quality or "").lower()
-    if q.startswith("official"):
-        return ('<span class="badge official"><span class="dot" '
-                f'style="--dot:{C.SERIES[0]}"></span>official xG (StatsBomb)</span>')
-    if q.startswith("estimated"):
-        return ('<span class="badge estimated"><span class="dot" '
-                f'style="--dot:{C.SERIES[1]}"></span>estimated xG (proxy model)</span>')
-    return f'<span class="badge">{html.escape(quality)}</span>'
-
-
-def badges(items: Sequence[str]) -> None:
-    st.markdown("".join(items), unsafe_allow_html=True)
-
-
 def era_legend(eras: Sequence[str] = tuple(C.ERAS)) -> None:
     """Explicit legend so era identity is never carried by colour alone."""
     items = "".join(
@@ -399,11 +375,18 @@ def era_legend(eras: Sequence[str] = tuple(C.ERAS)) -> None:
     st.markdown(f'<div class="legend">{items}</div>', unsafe_allow_html=True)
 
 
-def form_string(results: Sequence[str]) -> None:
-    """W/D/L pills — letter plus colour, so the letter alone is readable."""
-    pills = "".join(f'<span class="r {html.escape(str(r))}">{html.escape(str(r))}</span>'
-                    for r in results)
-    st.markdown(f'<div class="form">{pills}</div>', unsafe_allow_html=True)
+def form_string(matches: pd.DataFrame) -> None:
+    """Score pills coloured by the result before any shootout."""
+    pills = []
+    for row in M.with_scorelines(matches).itertuples():
+        tip = row.opponent
+        if pd.notna(row.shootout):
+            tip += f" · Shootout {row.penalty_score}"
+        pills.append(
+            f'<span class="r {row.result}" title="{html.escape(tip)}">'
+            f'{html.escape(row.scoreline)}</span>'
+        )
+    st.markdown(f'<div class="form">{"".join(pills)}</div>', unsafe_allow_html=True)
 
 
 def table_view(df: pd.DataFrame, label: str = "Show the numbers behind this chart",

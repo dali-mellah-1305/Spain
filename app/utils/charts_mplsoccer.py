@@ -1,28 +1,4 @@
-# -*- coding: utf-8 -*-
-"""
-Pitch visuals (matplotlib + mplsoccer). Static images, returned as figures for
-``st.pyplot``.
-
-Coordinates
------------
-Every function here takes the **common 0-100 pitch** — ``normalized_x`` /
-``normalized_y``, and ``normalized_end_x`` / ``normalized_end_y`` — never the raw
-``x``/``y``, which are in each row's own native system (StatsBomb 120×80, Opta
-100×100) and cannot be overlaid. This is what lets one chart mix the StatsBomb
-tournaments with World Cup 2026.
-
-Those normalised values are square (0-100 on both axes), which is not the shape
-of a football pitch: plotted directly, the pitch comes out as tall as it is wide
-and every distance is read wrongly. So :func:`_sx` / :func:`_sy` map them onto a
-105 × 68 m pitch before drawing. The mapping is linear per axis and the
-normalisation was too, so relative positions are preserved exactly while the
-geometry becomes the real thing.
-
-Direction was checked rather than assumed: in both sources the attacking team
-already moves left→right in every period (Spain's shots average x ≈ 84-90 across
-periods 1-4 in both), so no half-time flip is applied. See
-``data/clean/data_quality_report.md``.
-"""
+"""Pitch visuals on the dataset’s shared StatsBomb 120×80 coordinates."""
 from __future__ import annotations
 
 from typing import Optional
@@ -33,15 +9,14 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import streamlit as st
 from matplotlib.colors import LinearSegmentedColormap
 from mplsoccer import Pitch, VerticalPitch
 
 from . import config as C
 
-#: Real pitch dimensions in metres. The normalised 0-100 coordinates are mapped
-#: onto these so a pitch looks like a pitch and distances read correctly.
-PITCH_LENGTH = 105.0
-PITCH_WIDTH = 68.0
+PITCH_LENGTH = 120
+PITCH_WIDTH = 80
 
 _TITLE_KW = dict(fontsize=12.5, fontweight="600", color=C.INK, family="sans-serif")
 _NOTE_KW = dict(fontsize=9.5, color=C.INK_MUTED, family="sans-serif")
@@ -55,14 +30,11 @@ plt.rcParams.update({
 })
 
 
-def _sx(values) -> np.ndarray:
-    """0-100 normalised length → metres along the pitch."""
-    return np.asarray(values, dtype=float) / 100.0 * PITCH_LENGTH
-
-
-def _sy(values) -> np.ndarray:
-    """0-100 normalised width → metres across the pitch."""
-    return np.asarray(values, dtype=float) / 100.0 * PITCH_WIDTH
+def show(figure: plt.Figure) -> None:
+    try:
+        st.pyplot(figure, width="stretch")
+    finally:
+        plt.close(figure)
 
 
 def _cmap(era: str) -> LinearSegmentedColormap:
@@ -73,8 +45,7 @@ def _cmap(era: str) -> LinearSegmentedColormap:
 def _pitch(vertical: bool = False, half: bool = False):
     # line_zorder=2 keeps the pitch markings visible *above* a heatmap (drawn at
     # zorder 1) while staying below the marks themselves (zorder 3+).
-    kwargs = dict(pitch_type="custom", pitch_length=PITCH_LENGTH,
-                  pitch_width=PITCH_WIDTH, pitch_color=C.SURFACE,
+    kwargs = dict(pitch_type="statsbomb", pitch_color=C.SURFACE,
                   line_color=C.PITCH_LINE, linewidth=1.1, line_zorder=2,
                   goal_type="box", spot_scale=0.005, pad_top=2)
     if vertical:
@@ -93,12 +64,12 @@ def _annotate(ax, title: str, note: str = "", color: Optional[str] = None) -> No
 
 def _direction_arrow(pitch, ax, label: bool = True) -> None:
     """A single 'this way is forward' cue, below the pitch."""
-    y = -PITCH_WIDTH * 0.065
+    y = PITCH_WIDTH * 1.065
     pitch.arrows(PITCH_LENGTH * 0.40, y, PITCH_LENGTH * 0.60, y, ax=ax,
                  color=C.INK_MUTED, width=1.1, headwidth=5, headlength=5,
                  zorder=2, clip_on=False)
     if label:
-        ax.text(PITCH_LENGTH / 2, -PITCH_WIDTH * 0.115, "attacking direction",
+        ax.text(PITCH_LENGTH / 2, PITCH_WIDTH * 1.115, "attacking direction",
                 ha="center", va="top", clip_on=False, **_NOTE_KW)
 
 
@@ -116,74 +87,6 @@ def _no_data(message: str, figsize=(6, 4)) -> plt.Figure:
 # --------------------------------------------------------------------------- #
 # Shot maps
 # --------------------------------------------------------------------------- #
-
-def shot_map(shots: pd.DataFrame, *, era: Optional[str] = None, title: str = "",
-             note: str = "", figsize=(7.2, 5.6),
-             mark_provenance: bool = True) -> plt.Figure:
-    """Attacking-half shot map, marker area ∝ xG.
-
-    When the selection mixes official and model-estimated xG, estimated shots
-    are drawn with a dashed outline and named in the legend — the two are never
-    blended into one undifferentiated cloud, because their reliability differs.
-    """
-    if shots.empty:
-        return _no_data("No shots in this selection.", figsize)
-
-    countable = shots[shots["counts_as_shot"]] if "counts_as_shot" in shots else shots
-    if countable.empty:
-        return _no_data("No countable shots here — the only shot events in\n"
-                        "this selection are own goals or shootout kicks.", figsize)
-
-    pitch = _pitch(vertical=True, half=True)
-    fig, ax = pitch.draw(figsize=figsize)
-    fig.patch.set_facecolor(C.SURFACE)
-
-    color = C.era_color(era) if era else C.SERIES[0]
-    xg = countable["xg_combined"].fillna(0.05)
-    sizes = 60 + xg * 1600
-    x, y = _sx(countable["normalized_x"]), _sy(countable["normalized_y"])
-
-    estimated = (countable["xg_quality"].eq("estimated").to_numpy()
-                 if "xg_quality" in countable
-                 else np.zeros(len(countable), dtype=bool))
-    goals = (countable["is_goal"].to_numpy() if "is_goal" in countable
-             else np.zeros(len(countable), dtype=bool))
-
-    groups = [
-        (~goals & ~estimated, dict(facecolor="none", edgecolor=color, linewidth=1.4,
-                                   alpha=0.85), "Shot · official xG"),
-        (~goals & estimated, dict(facecolor="none", edgecolor=color, linewidth=1.3,
-                                  alpha=0.8, linestyle=(0, (2, 1.6))),
-         "Shot · estimated xG"),
-        (goals & ~estimated, dict(facecolor=color, edgecolor=C.SURFACE, linewidth=2,
-                                  alpha=0.95), "Goal · official xG"),
-        (goals & estimated, dict(facecolor=color, edgecolor=C.SURFACE, linewidth=2,
-                                 alpha=0.95, hatch="///"), "Goal · estimated xG"),
-    ]
-    drawn = []
-    for mask, style, label in groups:
-        if not mask.any():
-            continue
-        handle = pitch.scatter(x[mask], y[mask], s=sizes.to_numpy()[mask], ax=ax,
-                               zorder=3, **style)
-        if mark_provenance or "estimated" not in label:
-            drawn.append((handle, f"{label} · {int(mask.sum())}"))
-
-    if drawn:
-        legend = ax.legend([h for h, _ in drawn], [t for _, t in drawn],
-                           loc="upper center", bbox_to_anchor=(0.5, -0.02),
-                           ncol=2, frameon=False, fontsize=8.6,
-                           labelcolor=C.INK_2, handletextpad=0.5,
-                           columnspacing=1.3, scatterpoints=1)
-        for handle in legend.legend_handles:
-            try:
-                handle.set_sizes([46])
-            except Exception:
-                pass
-
-    _annotate(ax, title, note, color=color)
-    return fig
-
 
 def shot_maps_by_group(shots: pd.DataFrame, group_col: str, groups: list, *,
                        labels: Optional[dict] = None,
@@ -205,28 +108,27 @@ def shot_maps_by_group(shots: pd.DataFrame, group_col: str, groups: list, *,
     fig.patch.set_facecolor(C.SURFACE)
 
     for ax, group in zip(axes, present):
-        subset = shots[shots[group_col] == group]
-        if "counts_as_shot" in subset:
-            subset = subset[subset["counts_as_shot"]]
+        subset = shots[shots[group_col].eq(group)]
         era = (era_of or {}).get(group, group)
-        color = C.era_color(era) if era in C.ERA_COLORS else C.SERIES[0]
-        if not subset.empty:
-            sizes = 46 + subset["xg_combined"].fillna(0.05) * 1350
-            goals = (subset["is_goal"].to_numpy() if "is_goal" in subset
-                     else np.zeros(len(subset), dtype=bool))
-            x, y = _sx(subset["normalized_x"]), _sy(subset["normalized_y"])
-            pitch.scatter(x[~goals], y[~goals], s=sizes.to_numpy()[~goals],
-                          facecolor="none", edgecolor=color, linewidth=1.3,
-                          alpha=0.8, ax=ax, zorder=3)
-            pitch.scatter(x[goals], y[goals], s=sizes.to_numpy()[goals],
-                          facecolor=color, edgecolor=C.SURFACE, linewidth=1.8,
-                          alpha=0.95, ax=ax, zorder=4)
-            total_xg = subset["xg_combined"].sum(min_count=1)
-            note = (f"{len(subset)} shots · {int(goals.sum())} goals · "
-                    f"{total_xg:.1f} xG" if pd.notna(total_xg)
-                    else f"{len(subset)} shots · {int(goals.sum())} goals")
-        else:
-            note = "no shots"
+        color = C.era_color(era)
+        sizes = 46 + subset["xg_model"] * 1350
+        goals = subset["shot_outcome"].eq("goal")
+        estimated = subset["xg_source"].eq("estimated_model")
+        for mask, style in (
+            (~goals & ~estimated, dict(facecolor="none", edgecolor=color)),
+            (~goals & estimated, dict(facecolor="none", edgecolor=color, linestyle="--")),
+            (goals & ~estimated, dict(facecolor=color, edgecolor=C.SURFACE)),
+            (goals & estimated, dict(facecolor=color, edgecolor=C.INK, hatch="///",
+                                      linestyle="--")),
+        ):
+            if mask.any():
+                pitch.scatter(subset.loc[mask, "x"], subset.loc[mask, "y"],
+                              s=sizes[mask], linewidth=1.3, alpha=0.85,
+                              ax=ax, zorder=3, **style)
+        note = (f"{len(subset)} shots · {goals.sum()} goals · "
+                f"{subset['xg_model'].sum():.1f} model xG")
+        if estimated.any():
+            note += f" · {estimated.sum()} estimated only"
         ax.set_title((labels or {}).get(group, str(group)), loc="left", pad=8,
                      fontsize=11.5, fontweight="600", color=color,
                      family="sans-serif")
@@ -256,8 +158,8 @@ def event_heatmap(events: pd.DataFrame, *, era: str, title: str = "",
     fig, ax = pitch.draw(figsize=figsize)
     fig.patch.set_facecolor(C.SURFACE)
 
-    stats = pitch.bin_statistic(_sx(events["normalized_x"]),
-                                _sy(events["normalized_y"]),
+    stats = pitch.bin_statistic(events["x"],
+                                events["y"],
                                 statistic="count", bins=bins)
     total = stats["statistic"].sum()
     if total:
@@ -295,8 +197,8 @@ def heatmap_pair(left: pd.DataFrame, right: pd.DataFrame, *,
         if events.empty:
             stats.append(None)
             continue
-        stat = pitch.bin_statistic(_sx(events["normalized_x"]),
-                                   _sy(events["normalized_y"]),
+        stat = pitch.bin_statistic(events["x"],
+                                   events["y"],
                                    statistic="count", bins=bins)
         total = stat["statistic"].sum()
         if total:
@@ -349,27 +251,23 @@ def pass_map(passes: pd.DataFrame, *, era: str, title: str = "", note: str = "",
     fig, ax = pitch.draw(figsize=figsize)
     fig.patch.set_facecolor(C.SURFACE)
 
-    sample = passes
-    sampled = False
-    if len(passes) > max_arrows:
-        sample = passes.iloc[:: max(1, len(passes) // max_arrows)].head(max_arrows)
-        sampled = True
+    sampled = len(passes) > max_arrows
+    sample = passes.iloc[np.linspace(0, len(passes) - 1, max_arrows, dtype=int)] if sampled else passes
 
     color = C.era_color(era)
-    complete = sample[sample["is_complete"]] if "is_complete" in sample else sample
-    incomplete = (sample[~sample["is_complete"]] if "is_complete" in sample
-                  else sample.iloc[:0])
+    complete = sample[sample["outcome_success"]]
+    incomplete = sample[~sample["outcome_success"]]
 
     if show_incomplete and not incomplete.empty:
-        pitch.lines(_sx(incomplete["normalized_x"]), _sy(incomplete["normalized_y"]),
-                    _sx(incomplete["normalized_end_x"]),
-                    _sy(incomplete["normalized_end_y"]),
+        pitch.lines(incomplete["x"], incomplete["y"],
+                    incomplete["end_x"],
+                    incomplete["end_y"],
                     lw=1.1, color=C.INK_MUTED, alpha=0.3, ax=ax, zorder=2,
                     label=f"Incomplete · {len(incomplete)}")
     if not complete.empty:
-        pitch.arrows(_sx(complete["normalized_x"]), _sy(complete["normalized_y"]),
-                     _sx(complete["normalized_end_x"]),
-                     _sy(complete["normalized_end_y"]),
+        pitch.arrows(complete["x"], complete["y"],
+                     complete["end_x"],
+                     complete["end_y"],
                      width=1.5, headwidth=4.2, headlength=4.2, color=color,
                      alpha=0.55, ax=ax, zorder=3,
                      label=f"Complete · {len(complete)}")
@@ -385,54 +283,6 @@ def pass_map(passes: pd.DataFrame, *, era: str, title: str = "", note: str = "",
     return fig
 
 
-def passing_network(nodes: pd.DataFrame, edges: pd.DataFrame, *, era: str,
-                    title: str = "", note: str = "",
-                    figsize=(7.4, 5.2)) -> plt.Figure:
-    """Average positions, with line width ∝ passes between each pair.
-
-    Node area is the player's pass volume, line width the volume between the
-    pair. Both channels encode volume, so nothing here puts two different
-    quantities into one visual dimension.
-    """
-    if nodes.empty:
-        return _no_data("No passing network available for this selection.\n\n"
-                        "A network needs the pass recipient, which only the\n"
-                        "StatsBomb source records — the World Cup 2026 events\n"
-                        "log no receiver.", figsize)
-
-    pitch = _pitch()
-    fig, ax = pitch.draw(figsize=figsize)
-    fig.patch.set_facecolor(C.SURFACE)
-    color = C.era_color(era)
-
-    if not edges.empty:
-        widths = edges["passes"] / edges["passes"].max() * 5.2 + 0.5
-        alphas = (edges["passes"] / edges["passes"].max() * 0.5 + 0.14).clip(0, 0.7)
-        for (_, edge), width, alpha in zip(edges.iterrows(), widths, alphas):
-            pitch.lines(_sx(edge["x_start"]), _sy(edge["y_start"]),
-                        _sx(edge["x_end"]), _sy(edge["y_end"]),
-                        lw=width, color=color, alpha=alpha, ax=ax, zorder=2)
-
-    sizes = nodes["passes"] / nodes["passes"].max() * 850 + 170
-    pitch.scatter(_sx(nodes["x"]), _sy(nodes["y"]), s=sizes, color=color,
-                  edgecolors=C.SURFACE, linewidth=2.4, alpha=0.95, ax=ax, zorder=4)
-    for (_, node), size in zip(nodes.iterrows(), sizes):
-        offset = 2.6 + size / 460
-        ax.text(_sx(node["x"]), _sy(node["y"]) - offset, node["player"],
-                ha="center", va="top", fontsize=8.6, color=C.INK,
-                family="sans-serif", zorder=5,
-                bbox=dict(boxstyle="round,pad=0.2", facecolor=C.SURFACE,
-                          edgecolor="none", alpha=0.84))
-
-    _direction_arrow(pitch, ax)
-    _annotate(ax, title, note, color=color)
-    return fig
-
-
-# --------------------------------------------------------------------------- #
-# Final third & progression
-# --------------------------------------------------------------------------- #
-
 def entry_map(passes: pd.DataFrame, *, era: str, zone: str = "final_third",
               title: str = "", note: str = "", figsize=(7.4, 5.2)) -> plt.Figure:
     """Where the ball enters the final third or the box, drawn as end points.
@@ -440,10 +290,10 @@ def entry_map(passes: pd.DataFrame, *, era: str, zone: str = "final_third",
     End points rather than full arrows: the question is *where* entries land,
     and an arrow from every origin would bury that under lines.
     """
-    column = "into_penalty_area" if zone == "penalty_area" else "into_final_third"
+    column = "into_box" if zone == "penalty_area" else "into_final_third"
     if passes.empty or column not in passes.columns:
         return _no_data("No entry passes in this selection.", figsize)
-    entries = passes[passes[column] & passes["is_complete"]]
+    entries = passes[passes[column]]
     if entries.empty:
         zone_name = "penalty area" if zone == "penalty_area" else "final third"
         return _no_data(f"No completed passes into the {zone_name}\n"
@@ -458,13 +308,13 @@ def entry_map(passes: pd.DataFrame, *, era: str, zone: str = "final_third",
         boundary = PITCH_LENGTH * 2 / 3
         ax.axvline(boundary, color=C.AXIS, linestyle=(0, (4, 3)), linewidth=1.2,
                    zorder=2)
-        ax.text(boundary + 1.0, PITCH_WIDTH - 1.2, "final third", fontsize=9,
+        ax.text(boundary + 1.0, 1.2, "final third", fontsize=9,
                 color=C.INK_MUTED, va="top", family="sans-serif")
 
-    pitch.lines(_sx(entries["normalized_x"]), _sy(entries["normalized_y"]),
-                _sx(entries["normalized_end_x"]), _sy(entries["normalized_end_y"]),
+    pitch.lines(entries["x"], entries["y"],
+                entries["end_x"], entries["end_y"],
                 lw=1.1, color=color, alpha=0.2, ax=ax, zorder=2, comet=True)
-    pitch.scatter(_sx(entries["normalized_end_x"]), _sy(entries["normalized_end_y"]),
+    pitch.scatter(entries["end_x"], entries["end_y"],
                   s=32, color=color, edgecolors=C.SURFACE, linewidth=1, alpha=0.8,
                   ax=ax, zorder=3)
 

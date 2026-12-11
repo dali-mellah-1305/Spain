@@ -15,185 +15,99 @@ from utils import config as C
 from utils import data_loader as dl
 from utils import filters, metrics as M, ui
 
+
 ui.page_setup("Overview", icon="📊")
-sel = filters.render_sidebar()
-
-ui.page_header(
-    "Page 1 · Overview",
-    "The comparison, end to end",
-    "Every headline metric under both managers, the size of each change, and the "
-    "results that came with it. Per-90 throughout, normalised for the five "
-    "matches that went to extra time.")
-
+sel = filters.Selection(dl.load_matches())
 matches = sel.matches
-team_stats = sel.team_stats
-spain = M.spain_rows(team_stats)
+ui.page_header(
+    "Page 1 · Overview", "The comparison, end to end",
+    f"Compare results and match averages. {matches['extra_time'].sum()} of the "
+    f"{len(matches)} selected matches went to extra time. "
+    "Per-90 figures use each match’s recorded duration.")
 
-if spain.empty:
-    ui.empty_state("No matches in the current selection.",
-                   "Widen the filters in the sidebar.")
+if matches.empty:
+    ui.empty_state("No matches are available.")
     st.stop()
 
-# --------------------------------------------------------------------------- #
-# Headline KPIs
-# --------------------------------------------------------------------------- #
-
-HEADLINE = ["possession_pct_proxy", "passes_attempted_per90", "pass_pct",
+team_stats = sel.team_stats
+HEADLINE = ["possession_pass_share", "passes_per90", "pass_completion",
             "progressive_passes_per90", "passes_into_final_third_per90",
-            "shots_per90", "shots_on_target_per90", "xg_per90", "xg_per_shot",
-            "goals_per90", "tackles_per90", "interceptions_per90",
-            "clearances_per90", "recoveries_per90"]
-
+            "shots_per90", "shots_on_target_per90", "npxg_model_per90", "npxg_per_shot",
+            "goals_for_per90", "tackles_won_per90", "interceptions_per90",
+            "clearances_per90", "ball_recoveries_per90"]
 comparison = M.era_comparison(team_stats, HEADLINE)
 by_metric = comparison.set_index("metric")
-both = sel.both_eras
-
-
-def card(metric: str, *, label=None, decimals=None, sub="",
-         higher_is_better=None) -> dict:
-    """A KPI card for one metric — the later era's value, change beside it."""
-    row = by_metric.loc[metric] if metric in by_metric.index else None
-    era = sel.single_era or C.ERAS[1]
-    value = row[era] if row is not None else None
-    return dict(
-        label=label or M.label_of(metric),
-        value=value,
-        unit=M.unit_of(metric),
-        decimals=decimals if decimals is not None else M.decimals_of(metric),
-        accent=C.era_color(era), sub=sub,
-        delta_pct=(row["change_pct"] if (row is not None and both) else None),
-        higher_is_better=(higher_is_better if higher_is_better is not None
-                          else M.higher_is_better(metric)),
-    )
-
-
+era = sel.single_era or C.ERAS[1]
 record = M.record(matches)
-ui.section("Headline" + (" — Luis de la Fuente, against Luis Enrique" if both
-                         else f" — {sel.single_era}"),
-           sel.describe())
 
+ui.section("Headline — " + era, sel.describe())
 ui.kpi_row([
-    dict(label="Record", value=f"{record['W']}–{record['D']}–{record['L']}",
-         accent=C.BRAND,
+    dict(label="Selection record", value=M.record_text(record), accent=C.BRAND,
          sub=f"{record['matches']} matches · {record['win_pct']:.0f}% wins · "
              f"{record['ppm']:.2f} points per match"),
-    card("possession_pct_proxy", sub="A proxy, not the broadcast stat — see the "
-         "Possession page", higher_is_better=True),
-    card("passes_attempted_per90", decimals=0,
-         sub="Fewer touches for the same share of the ball",
-         higher_is_better=False),
-    card("pass_pct", sub="Completion barely moves — the change is volume, not "
-         "accuracy"),
-], per_row=4)
-st.markdown("")
-ui.kpi_row([
-    card("shots_per90", sub="More attempts per match"),
-    card("shots_on_target_per90", sub="The largest favourable move in the dataset"),
-    card("xg_per90", sub="Chances created, model-estimated for World Cup 2026"),
-    card("xg_per_shot", sub="Average quality of each attempt — the counterweight"),
+    *[ui.metric_card(by_metric, metric, era, compare=sel.both_eras)
+      for metric in ("possession_pass_share", "passes_per90", "pass_completion",
+                     "shots_per90", "shots_on_target_per90", "npxg_model_per90",
+                     "npxg_per_shot")],
 ], per_row=4)
 
-st.markdown("")
-if both:
-    ui.notice(C.NOTE_SAMPLE, kind="caution", label="Before reading the changes")
+if sel.both_eras:
+    ui.notice(M.style_summary(comparison), label="Possession and pass volume")
+    ui.notice(M.sample_note(matches), kind="caution", label="Before reading the changes")
 
-# --------------------------------------------------------------------------- #
-# Era comparison
-# --------------------------------------------------------------------------- #
-
-if both:
+if sel.both_eras:
     ui.section("Metric by metric",
-               "Per-90 means over each era's matches. These metrics run from 823 "
-               "passes per 90 down to 0.098 xG per shot, so each row is scaled to "
-               "its own larger value rather than to a shared axis that would "
-               "flatten everything but the pass rows — and every bar is labelled "
-               "with its real number.")
+               "Each row has its own scale. The labels show the values in their original units.")
     ui.era_legend()
-
     tab_bars, tab_change = st.tabs(["Side by side", "Size of the change"])
     with tab_bars:
-        st.plotly_chart(
-            cp.era_comparison_bars(comparison, height=760),
-            use_container_width=True, config={"displayModeBar": False})
+        st.plotly_chart(cp.era_comparison_bars(comparison, height=760),
+                        width="stretch", config={"displayModeBar": False})
     with tab_change:
         st.plotly_chart(
-            cp.change_lollipop(
-                comparison,
-                subtitle="Green is a favourable move for that metric, red "
-                         "unfavourable; the arrow and sign carry the direction."),
-            use_container_width=True, config={"displayModeBar": False})
-
-    display = comparison[["label", C.ERAS[0], C.ERAS[1], "change_pct", "unit",
+            cp.change_lollipop(comparison,
+                               subtitle="Rates change in percentage points. "
+                                        "Other metrics use relative percentages."),
+            width="stretch", config={"displayModeBar": False})
+    display = comparison[["label", *C.ERAS, "change", "change_unit", "unit",
                           "matches_enrique", "matches_fuente"]].copy()
-    display.columns = ["Metric", "Luis Enrique", "Luis de la Fuente",
-                       "Change %", "Unit", "Enrique matches", "Fuente matches"]
+    display.columns = ["Metric", *C.ERAS, "Change", "Change unit", "Unit",
+                       "Enrique matches", "De la Fuente matches"]
     ui.table_view(display.round(3), "Show the numbers behind these charts")
-else:
-    ui.notice(
-        f"Only <strong>{sel.single_era}</strong> is selected, so there is nothing "
-        "to compare against. Select both eras in the sidebar to see the "
-        "side-by-side comparison.", kind="note")
-
-# --------------------------------------------------------------------------- #
-# Chronology
-# --------------------------------------------------------------------------- #
 
 ui.section("Match by match",
-           "One metric across the selection in date order. Each era's mean is "
-           "laid in behind as a dashed line, and the line breaks where the "
-           "manager changed rather than sloping through it.")
-
-TRENDABLE = ["passes_attempted_per90", "possession_pct_proxy", "pass_pct",
-             "progressive_passes_per90", "passes_into_final_third_per90",
-             "shots_per90", "shots_on_target_per90", "xg_per90", "goals_per90",
-             "tackles_per90", "interceptions_per90", "clearances_per90"]
-
-metric = st.selectbox("Metric", TRENDABLE, index=0, format_func=M.label_of,
-                      key="ov_trend_metric")
-timeline = M.match_timeline(team_stats, metric)
-st.plotly_chart(
-    cp.match_trend(timeline, metric, label=M.label_of(metric),
-                   unit=M.unit_of(metric), decimals=M.decimals_of(metric)),
-    use_container_width=True, config={"displayModeBar": False})
+           "Each dashed line shows an era’s mean for the selected metric.")
+TRENDABLE = [metric for metric in HEADLINE if metric != "npxg_per_shot"]
+metric = st.selectbox("Metric", TRENDABLE, format_func=M.label_of, key="ov_trend_metric")
+timeline = M.match_timeline(team_stats)
+st.plotly_chart(cp.match_trend(timeline, metric, label=M.label_of(metric),
+                              unit=M.unit_of(metric), decimals=M.decimals_of(metric)),
+                width="stretch", config={"displayModeBar": False})
 
 left, right = st.columns(2, gap="medium")
 with left:
     st.plotly_chart(
-        cp.era_distribution(spain, metric, label=M.label_of(metric),
-                            unit=M.unit_of(metric),
-                            decimals=M.decimals_of(metric),
-                            title="Spread across matches",
-                            subtitle="Every match drawn as its own point — with "
-                                     "10 and 15 observations the spread matters "
-                                     "as much as the mean"),
-        use_container_width=True, config={"displayModeBar": False})
+        cp.era_distribution(team_stats, metric, label=M.label_of(metric),
+                            unit=M.unit_of(metric), decimals=M.decimals_of(metric),
+                            title="Spread across matches"),
+        width="stretch", config={"displayModeBar": False})
 with right:
-    profile = M.tournament_profile(team_stats, TRENDABLE)
+    profile = M.tournament_profile(team_stats, [metric])
     st.plotly_chart(
         cp.tournament_trend(profile, metric, label=M.label_of(metric),
-                            unit=M.unit_of(metric),
-                            decimals=M.decimals_of(metric),
-                            title="By tournament",
-                            subtitle="Tournaments sit on the axis; colour is the "
-                                     "era, as everywhere in this app"),
-        use_container_width=True, config={"displayModeBar": False})
+                            unit=M.unit_of(metric), decimals=M.decimals_of(metric),
+                            title="By tournament"),
+        width="stretch", config={"displayModeBar": False})
 
-note = M.coverage_note(spain[metric], "selected matches")
-if note:
-    ui.notice(note, kind="gap", label="Partial coverage")
-
-# --------------------------------------------------------------------------- #
-# Results table
-# --------------------------------------------------------------------------- #
-
-ui.section("Every match in the selection")
-
-table = matches[["date", "tournament", "round", "opponent", "scoreline",
-                 "result", "extra_time", "penalty_score", "venue_city"]].copy()
-table["date"] = pd.to_datetime(table["date"]).dt.strftime("%d %b %Y")
-table["tournament"] = table["tournament"].map(C.TOURNAMENT_LABEL)
+ui.section("Every match in the selection",
+           "Scores and results are recorded before shootouts. Shootout scores are shown separately.")
+for named_era in sel.eras:
+    st.caption(named_era)
+    ui.form_string(matches[matches["era"].eq(named_era)])
+table = M.with_scorelines(matches)[["date", "tournament_label", "round", "opponent",
+                                   "scoreline", "result", "extra_time", "penalty_score", "venue"]].copy()
+table["date"] = table["date"].dt.strftime("%d %b %Y")
 table.columns = ["Date", "Tournament", "Round", "Opponent", "Spain – Opp",
-                 "Result", "Extra time", "Penalties", "City"]
+                 "Result", "Extra time", "Shootout", "Venue"]
 st.dataframe(table, width="stretch", hide_index=True, height=420)
-
 ui.footer()
