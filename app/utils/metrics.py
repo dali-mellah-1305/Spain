@@ -7,7 +7,7 @@ import pandas as pd
 from . import config as C
 
 METRIC_META = {
-    "possession_pass_share": ("Possession (pass share)", "%", 1),
+    "pass_share": ("Pass share", "%", 1),
     "passes_per90": ("Passes attempted", "/90", 0),
     "passes_completed_per90": ("Passes completed", "/90", 0),
     "pass_completion": ("Pass completion", "%", 1),
@@ -156,11 +156,11 @@ def with_scorelines(matches: pd.DataFrame) -> pd.DataFrame:
 
 def style_summary(comparison: pd.DataFrame) -> str:
     rows = comparison.set_index("metric")
-    possession = rows.loc["possession_pass_share"]
+    share = rows.loc["pass_share"]
     passes = rows.loc["passes_per90"]
     return (
-        f"Possession {possession[C.ERAS[0]]:.1f}% → {possession[C.ERAS[1]]:.1f}% "
-        f"({possession['change']:+.1f} pts). Passes per 90 "
+        f"Pass share {share[C.ERAS[0]]:.1f}% → {share[C.ERAS[1]]:.1f}% "
+        f"({share['change']:+.1f} pts). Passes per 90 "
         f"{passes[C.ERAS[0]]:,.0f} → {passes[C.ERAS[1]]:,.0f} "
         f"({passes['change']:+.1f}%)."
     )

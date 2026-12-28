@@ -5,7 +5,7 @@ import streamlit as st
 from . import charts_mplsoccer as cm, charts_plotly as cp
 from . import config as C, data_loader as dl, filters, metrics as M, ui
 
-KPI_METRICS = ["possession_pass_share", "passes_per90", "pass_completion",
+KPI_METRICS = ["pass_share", "passes_per90", "pass_completion",
                "progressive_passes_per90", "passes_into_final_third_per90",
                "shots_per90", "shots_on_target_per90", "npxg_model_per90",
                "npxg_per_shot", "goals_for_per90", "tackles_won_per90",
@@ -48,7 +48,7 @@ def render(era: str, *, page_no: int, key_prefix: str) -> None:
         dict(label="Record", value=M.record_text(rec), accent=color,
              sub=f"{rec['gf']} scored · {rec['ga']} conceded · "
                  f"{rec['ppm']:.2f} points per match"),
-        card("possession_pass_share", "Share of both teams’ attempted passes"),
+        card("pass_share", "Share of both teams’ attempted passes"),
         card("passes_per90", "Pass volume per 90 minutes"),
         card("pass_completion", "Share of passes completed"),
         card("progressive_passes_per90", "Completed open-play passes that reduce distance to goal"),

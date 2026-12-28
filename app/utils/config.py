@@ -130,8 +130,8 @@ def tournament_label(code: str) -> str:
 # --------------------------------------------------------------------------- #
 
 
-NOTE_POSSESSION = (
-    "Possession is Spain's share of both teams' attempted passes. The same "
+NOTE_PASS_SHARE = (
+    "Pass share is Spain's share of both teams' attempted passes. The same "
     "definition is used for every match."
 )
 NOTE_SAMPLE = (

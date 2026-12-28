@@ -12,7 +12,7 @@ sys.path.insert(0, str(APP))
 from utils import config as C, data_loader as dl, metrics as M
 
 
-METRICS = ["possession_pass_share", "passes_per90", "pass_completion",
+METRICS = ["pass_share", "passes_per90", "pass_completion",
            "shots_per90", "npxg_model_per90"]
 EXPECTED = [
     ("pages/2_Luis_Enrique.py", [73.4, 823, 89.3, 14.5, 1.47], "3W–6D–1L"),
@@ -66,11 +66,11 @@ def test_shootouts_per90_and_xg_aggregation():
     assert switzerland["scoreline"] == "1–1 (pens)"
     assert switzerland["penalty_score"] == "3–1 (won)"
 
-    comparison = M.era_comparison(stats, ["possession_pass_share", "npxg_per_shot"])
+    comparison = M.era_comparison(stats, ["pass_share", "npxg_per_shot"])
     indexed = comparison.set_index("metric")
-    assert indexed.loc["possession_pass_share", "change_unit"] == " pts"
-    assert indexed.loc["possession_pass_share", "change"] == pytest.approx(-12.2694, abs=0.0001)
-    assert pd.isna(indexed.loc["possession_pass_share", "higher_is_better"])
+    assert indexed.loc["pass_share", "change_unit"] == " pts"
+    assert indexed.loc["pass_share", "change"] == pytest.approx(-12.2694, abs=0.0001)
+    assert pd.isna(indexed.loc["pass_share", "higher_is_better"])
     for era in C.ERAS:
         group = matches[matches["era"].eq(era)]
         actual = indexed.loc["npxg_per_shot", era]

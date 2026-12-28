@@ -42,11 +42,11 @@ OPTIONAL_MATCH_COLUMNS = {
 MATCH_COLUMNS = {
     *CONTEXT, "match_id", "match_no", "tournament_label", "round", "venue",
     "goals_for", "goals_against", "result", "points", "extra_time", "minutes",
-    "shootout", "shootout_for", "shootout_against", "possession_pass_share",
+    "shootout", "shootout_for", "shootout_against", "pass_share",
     "pass_completion", *METRICS, *(f"opp_{metric}" for metric in METRICS),
 }
 EVENT_COLUMNS = {
-    *CONTEXT, "match_id", "period", "minute", "second", "team", "is_spain",
+    *CONTEXT, "match_id", "event_id", "period", "minute", "second", "team", "is_spain",
     "player", "event_type", "x", "y", "end_x", "end_y", "outcome_success",
     "is_throw_in", "is_corner", "is_free_kick", "is_goal_kick", "is_kick_off",
     "is_set_piece", "is_cross", "is_key_pass", "is_assist", "is_progressive",
@@ -96,6 +96,8 @@ def validate(matches: pd.DataFrame, events: pd.DataFrame) -> list[tuple[str, boo
         ("55,508 events and both teams represented in every match",
          len(events) == 55_508 and set(events["event_type"]) <= EVENT_TYPES
          and events.groupby("match_id")["is_spain"].nunique().eq(2).all()),
+        ("Every event has a unique identifier",
+         events["event_id"].notna().all() and events["event_id"].is_unique),
         ("Tournament, era and provider coverage",
          matches.groupby(["tournament", "source", "era"]).size().to_dict()
          == {(code, source, era): count for code, (source, era, count) in TOURNAMENTS.items()}),
@@ -180,8 +182,8 @@ def validate(matches: pd.DataFrame, events: pd.DataFrame) -> list[tuple[str, boo
 
     checks.extend([
         ("Both scorelines reconcile with goals and own goals", all(checks_by_side["goals"])),
-        ("Pass totals, completion and possession share", all(checks_by_side["passes"])
-         and np.allclose(matches["possession_pass_share"],
+        ("Pass totals, completion and pass share", all(checks_by_side["passes"])
+         and np.allclose(matches["pass_share"],
                          matches["passes"] / (matches["passes"] + matches["opp_passes"]) * 100,
                          atol=0.0051, rtol=0)
          and np.allclose(matches["pass_completion"], matches["passes_completed"] / matches["passes"] * 100,
@@ -219,8 +221,8 @@ def main() -> int:
     for name, passed in checks:
         print(f"{'PASS' if passed else 'FAIL'}  {name}")
     passed = sum(passed for _, passed in checks)
-    print(f"{passed}/18 checks passed")
-    return 0 if passed == 18 else 1
+    print(f"{passed}/{len(checks)} checks passed")
+    return 0 if passed == len(checks) else 1
 
 
 if __name__ == "__main__":

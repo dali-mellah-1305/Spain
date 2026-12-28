@@ -18,7 +18,7 @@ if matches.empty:
     ui.empty_state("No matches are available.")
     st.stop()
 
-metrics = ["possession_pass_share", "passes_per90", "pass_completion",
+metrics = ["pass_share", "passes_per90", "pass_completion",
            "shots_per90", "npxg_model_per90", "npxg_per_shot"]
 comparison = M.era_comparison(sel.team_stats, metrics)
 headline = comparison.set_index("metric")
@@ -41,7 +41,7 @@ ui.kpi_row([
 ], per_row=4)
 
 if sel.both_eras:
-    ui.notice(M.style_summary(comparison), label="Possession and pass volume")
+    ui.notice(M.style_summary(comparison), label="Pass share and pass volume")
 ui.notice(M.sample_note(matches), kind="caution", label="How to read the comparison")
 
 ui.section("The two tenures",
@@ -69,7 +69,7 @@ guide = [
     ("Luis de la Fuente", "Explore Spain’s EURO 2024 and World Cup 2026 campaigns."),
     ("Passing", "Compare volume, completion and progression, and map individual passes."),
     ("Shooting", "Explore shot maps and compare chance quality."),
-    ("Possession", "See how Spain’s share of attempted passes varied by match."),
+    ("Pass share", "See how Spain’s share of attempted passes varied by match."),
     ("Final third", "Explore passes into the final third and box, and progressive carries."),
     ("Players", "See which players recorded events under both managers."),
 ]

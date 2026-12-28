@@ -68,8 +68,8 @@ ui.kpi_row([
 st.markdown("")
 if both:
     ui.notice(M.style_summary(M.era_comparison(
-        team_stats, ["possession_pass_share", "passes_per90"])),
-        label="Possession and pass volume")
+        team_stats, ["pass_share", "passes_per90"])),
+        label="Pass share and pass volume")
 
 # --------------------------------------------------------------------------- #
 # Comparison chart

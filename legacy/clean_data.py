@@ -2,10 +2,12 @@
 """
 Cleaning + validation pipeline for the Spain's-Evolution dataset.
 
-    python src/clean_data.py
+    python legacy/clean_data.py
 
-Reads the collected CSVs in ``Data/`` and writes analysis-ready copies to
-``data/clean/``, plus a data-quality report (``data_quality_report.md`` and
+Archived: the dashboard no longer uses this pipeline (see ``legacy/README.md``).
+
+Reads the collected CSVs in ``legacy/data/`` and writes analysis-ready copies to
+``legacy/data/clean/``, plus a data-quality report (``data_quality_report.md`` and
 ``data_quality_report.json``) recording every rule applied and every check run.
 
 Design rules this script holds itself to
@@ -32,8 +34,8 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-RAW_DIR = ROOT / "Data"
-OUT_DIR = ROOT / "data" / "clean"
+RAW_DIR = ROOT / "legacy" / "data"
+OUT_DIR = RAW_DIR / "clean"
 
 # --------------------------------------------------------------------------- #
 # Canonical vocabularies — the harmonisation targets

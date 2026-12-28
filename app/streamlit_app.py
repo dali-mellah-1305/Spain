@@ -37,7 +37,7 @@ PAGES = [
     st.Page("pages/3_Luis_de_la_Fuente.py", title="Luis de la Fuente", icon="🟠"),
     st.Page("pages/4_Passing.py", title="Passing", icon="🎯"),
     st.Page("pages/5_Shooting.py", title="Shooting", icon="🥅"),
-    st.Page("pages/6_Possession.py", title="Possession", icon="⏱️"),
+    st.Page("pages/6_Pass_Share.py", title="Pass share", icon="⏱️"),
     st.Page("pages/7_Final_Third.py", title="Final third", icon="📐"),
     st.Page("pages/8_Players.py", title="Players", icon="👤"),
 ]

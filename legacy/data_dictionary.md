@@ -1,5 +1,7 @@
 # Data Dictionary
 
+> **Archived.** These notes describe the first export. See [what changed](README.md).
+
 See `README.md` for sources, methodology, and limitations. Columns common to several files are described once at first appearance.
 
 This describes the **collected** tables in `Data/`. `src/clean_data.py` writes `data/clean/` with the same rows plus the derived columns in §"Columns added by the cleaning pass" at the end of this file — that is what the dashboard reads.

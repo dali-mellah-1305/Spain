@@ -1,5 +1,7 @@
 # Spain's Evolution — EDA Findings (Luis Enrique vs Luis de la Fuente)
 
+> **Archived.** These notes describe the first export. See [what changed](README.md).
+
 Based on `data/final/eda_team_summary_by_era.csv`, `eda_team_summary_by_tournament.csv`, and the visualizations in `visualizations/`. All per-90 figures are Spain's own numbers, normalized for extra-time matches. Luis Enrique = EURO2020 + WC2022 (10 matches). Luis de la Fuente = EURO2024 + WC2026 (15 matches).
 
 **A note on statistical power**: 10 vs 15 matches is a small, unequal sample. Treat every number below as directional evidence, not a definitive verdict — and see the methodological caveat in finding 4.

@@ -1,6 +1,6 @@
 # Migration du dashboard Spain’s Evolution
 
-Ce rapport retrace la migration initiale. Une mise à jour ultérieure a retiré de l’interface les filtres et la colonne de source, les encadrés de couverture et les sections réseau. Le bloc de filtres latéraux a ensuite été retiré en entier.
+Ce rapport retrace la migration initiale. Une mise à jour ultérieure a retiré de l’interface les filtres et la colonne de source, les encadrés de couverture et les sections réseau. Le bloc de filtres latéraux a ensuite été retiré en entier. Depuis, « Possession » est devenu « Pass share » (`pass_share`), l'ancien export a été archivé dans `legacy/` et les scripts de reconstruction ont été ajoutés. Les noms et chemins ci-dessous sont ceux de la migration initiale.
 
 ## Chiffres avant et après
 

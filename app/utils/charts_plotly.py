@@ -575,37 +575,37 @@ def horizontal_ranking(df: pd.DataFrame, *, label_col: str, value_col: str,
 
 
 # --------------------------------------------------------------------------- #
-# Possession & territory
+# Pass share & territory
 # --------------------------------------------------------------------------- #
 
-def possession_vs_metric(spain: pd.DataFrame, metric: str, *, label: str,
+def pass_share_vs_metric(spain: pd.DataFrame, metric: str, *, label: str,
                          unit: str = "", title: str = "",
                          subtitle: str = "") -> go.Figure:
-    """Possession share against another metric, one point per match.
+    """Pass share against another metric, one point per match.
 
     Answers whether more of the ball actually bought more of the thing — which
     for this dataset it largely does not, and the scatter shows that plainly.
     """
     if spain.empty or metric not in spain.columns:
         return _finish(go.Figure(), title=title, subtitle=subtitle)
-    df = spain.dropna(subset=["possession_pass_share", metric])
+    df = spain.dropna(subset=["pass_share", metric])
     fig = go.Figure()
     for era in C.ERAS:
         subset = df[df["era"] == era]
         if subset.empty:
             continue
         fig.add_trace(go.Scatter(
-            x=subset["possession_pass_share"], y=subset[metric], mode="markers",
+            x=subset["pass_share"], y=subset[metric], mode="markers",
             name=era,
             marker=dict(size=13, color=C.era_color(era), opacity=0.85,
                         line=dict(color=C.SURFACE, width=2)),
             customdata=np.stack([subset["opponent"],
                                  subset["tournament"].astype(str)], -1),
             hovertemplate=("<b>%{customdata[0]}</b> · %{customdata[1]}"
-                           "<br>Possession proxy: %{x:.1f}%"
+                           "<br>Pass share: %{x:.1f}%"
                            f"<br>{label}: <b>%{{y:,.2f}}{unit}</b><extra></extra>"),
         ))
-    fig.update_xaxes(title="Possession share (proxy, %)", showgrid=True,
+    fig.update_xaxes(title="Pass share (%)", showgrid=True,
                      gridcolor=C.GRID, ticksuffix="%")
     fig.update_yaxes(title=f"{label}{unit}", rangemode="tozero")
     return _finish(fig, title=title, subtitle=subtitle, height=420, showlegend=True)

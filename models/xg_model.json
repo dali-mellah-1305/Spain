@@ -1,0 +1,11 @@
+{
+  "coefficients": {
+    "distance": -0.11523432,
+    "angle": 0.02906748968516485,
+    "log_dist": 0.47118526,
+    "header": -1.1863917,
+    "free_kick": -0.13528639
+  },
+  "intercept": -2.37440504,
+  "note": "Published model, recovered from the published xg_model values. See scripts/xg_model.py."
+}

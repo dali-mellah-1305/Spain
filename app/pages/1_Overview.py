@@ -30,7 +30,7 @@ if matches.empty:
     st.stop()
 
 team_stats = sel.team_stats
-HEADLINE = ["possession_pass_share", "passes_per90", "pass_completion",
+HEADLINE = ["pass_share", "passes_per90", "pass_completion",
             "progressive_passes_per90", "passes_into_final_third_per90",
             "shots_per90", "shots_on_target_per90", "npxg_model_per90", "npxg_per_shot",
             "goals_for_per90", "tackles_won_per90", "interceptions_per90",
@@ -46,13 +46,13 @@ ui.kpi_row([
          sub=f"{record['matches']} matches · {record['win_pct']:.0f}% wins · "
              f"{record['ppm']:.2f} points per match"),
     *[ui.metric_card(by_metric, metric, era, compare=sel.both_eras)
-      for metric in ("possession_pass_share", "passes_per90", "pass_completion",
+      for metric in ("pass_share", "passes_per90", "pass_completion",
                      "shots_per90", "shots_on_target_per90", "npxg_model_per90",
                      "npxg_per_shot")],
 ], per_row=4)
 
 if sel.both_eras:
-    ui.notice(M.style_summary(comparison), label="Possession and pass volume")
+    ui.notice(M.style_summary(comparison), label="Pass share and pass volume")
     ui.notice(M.sample_note(matches), kind="caution", label="Before reading the changes")
 
 if sel.both_eras:

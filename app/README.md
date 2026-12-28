@@ -10,11 +10,11 @@ for the harmonised definitions.
 ```bash
 pip install -r app/requirements.txt
 streamlit run app/streamlit_app.py
-python scripts/validate.py data/processed
-python -m pytest -q tests/test_metrics.py
+python scripts/validate.py Data/processed
+python -m pytest -q
 ```
 
-Running the tests requires pytest. The dashboard reads the two bundled CSVs
+Running the tests requires `requirements-dev.txt`. The dashboard reads the two bundled CSVs
 once per Streamlit cache lifetime. It needs no data build at startup.
 
 ## Modules
@@ -40,7 +40,7 @@ once per Streamlit cache lifetime. It needs no data build at startup.
 | Luis de la Fuente | Selected matches from EURO 2024 and World Cup 2026. |
 | Passing | Volume, completion, progression, origins and pass maps. |
 | Shooting | Shot maps, model xG, official xG and shooters. |
-| Possession | Share of all attempted passes, distributions and relationships with other metrics. |
+| Pass share | Share of all attempted passes, distributions and relationships with other metrics. |
 | Final third | Entries into the final third and the box, plus passes and carries. |
 | Players | Player continuity and events per 90 match minutes. |
 
@@ -105,7 +105,7 @@ coordinate system supplied by the CSV. All pitches use `pitch_type="statsbomb"`.
 ## Metric definitions and coverage
 
 - Per-90 metrics use `value * 90 / minutes` and average the match rates.
-- Possession is the share of attempted passes. Knockout matches level before
+- Pass share is Spain's share of both teams' attempted passes, not possession time. Knockout matches level before
   a shootout count as draws, with the shootout shown separately.
 - Cross-era xG uses the common model. Non-penalty xG per shot is total model
   non-penalty xG divided by total non-penalty shots. Official StatsBomb xG
