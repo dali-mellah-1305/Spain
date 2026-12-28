@@ -29,7 +29,7 @@ no data build is needed.
 Under De la Fuente, Spain has had less of the ball and taken more shots of lower
 average quality, for the same total xG. The samples are small, and the squads
 and opponents differ, so these are trends and not evidence of either manager's
-effect.
+effect. See [FINDINGS.md](FINDINGS.md) for the full analysis.
 
 **Pass share** is Spain's passes divided by both teams' passes. It was called
 "Possession" in earlier versions. It is not the possession time shown by
@@ -115,5 +115,6 @@ The test that compares a full rebuild with the published files runs only when
 | `models/` | xG coefficients |
 | `scripts/` | Collection, reconstruction, xG model, validation |
 | `tests/` | Dataset and dashboard tests |
+| `FINDINGS.md` | Current analysis |
 | `legacy/` | [Archived](legacy/README.md) first export and its analysis. Do not cite its figures. |
 | `DASHBOARD_MIGRATION.md` | Before/after record of the move to the current dataset (in French) |
