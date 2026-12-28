@@ -1,50 +1,69 @@
-# Spain's Evolution — EDA Findings (Luis Enrique vs Luis de la Fuente)
+# Spain’s evolution under Luis Enrique and Luis de la Fuente
 
-Based on `data/final/eda_team_summary_by_era.csv`, `eda_team_summary_by_tournament.csv`, and the visualizations in `visualizations/`. All per-90 figures are Spain's own numbers, normalized for extra-time matches. Luis Enrique = EURO2020 + WC2022 (10 matches). Luis de la Fuente = EURO2024 + WC2026 (15 matches).
+Spain attempted **179 fewer passes per 90 minutes** under Luis de la Fuente while taking **2.4 more shots**. The extra attempts brought almost no change in expected goals from non-penalty shots. Spain also conceded fewer goals despite allowing more shots.
 
-**A note on statistical power**: 10 vs 15 matches is a small, unequal sample. Treat every number below as directional evidence, not a definitive verdict — and see the methodological caveat in finding 4.
+This comparison covers Spain’s 25 matches across four tournaments. Luis Enrique coached the 10 matches at EURO 2020 and the 2022 World Cup. Luis de la Fuente coached the 15 at EURO 2024 and the 2026 World Cup.
 
----
+## Tournament breakdown
 
-### 1. Spain passes far less under de la Fuente, at almost the same possession share
+| Tournament | Matches | Pass share | Passes /90 | Shots /90 | On target /90 | Non-penalty xG /90 | Goals for–against |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| EURO 2020 | 6 | 72.1% | 763.7 | 16.6 | 6.29 | 1.85 | 13–6 |
+| World Cup 2022 | 4 | 75.3% | 911.8 | 11.3 | 4.19 | 0.92 | 9–3 |
+| EURO 2024 | 7 | 58.4% | 597.5 | 16.9 | 5.93 | 1.40 | 15–4 |
+| World Cup 2026 | 8 | 63.5% | 684.2 | 16.9 | 6.25 | 1.53 | 14–1 |
 
-- **Evidence**: 822.9 passes/90 (Luis Enrique) → 632.9 passes/90 (Luis de la Fuente), **-23.1%**. Possession proxy barely moves: 54.2% → 55.6% (+2.6%).
-- **Checked against a data-artifact explanation**: this isn't a StatsBomb-vs-Opta source quirk — EURO2024 (StatsBomb, same source as the Luis Enrique matches) shows the same lower pass volume (597.5/90) as WC2026 (Opta, 663.8/90). The drop shows up within a single, consistent data source.
-- **Visualization**: `01_era_comparison_bars.png`, `04_era_touch_heatmap.png`.
-- **Interpretation**: Spain holds a similar share of the ball under both managers, but moves it with noticeably fewer touches under de la Fuente — consistent with a shift away from Luis Enrique's dense, patient circulation toward something more direct.
+## Six findings
 
-### 2. Fewer passes into the final third, but more shots and much better shot accuracy
+### 1. Spain made fewer passes and accounted for a smaller share of all passes
 
-- **Evidence**: passes into the final third fall 63.7 → 45.0 per 90 (**-29.5%**), yet shots rise 14.5 → 16.6 per 90 (**+14.9%**) and shots on target jump 5.4 → 8.1 per 90 (**+51.4%**).
-- **Visualization**: `03_shot_maps_by_tournament.png`, `05_progressive_pass_heatmap.png`.
-- **Interpretation**: Spain builds through the final third less often via short combination play, but converts the attacks it does mount into shots — and on-target shots specifically — more reliably. Progressive carries rose (+20.9%) while progressive passes fell (-9.2%), pointing at more individual ball-carrying progression (Yamal, Nico Williams-type wing play) replacing some of the old intricate short-passing progression.
+Pass attempts fell from **822.9 to 643.7 per 90** (−21.8%). Spain’s share of both teams’ attempts dropped from **73.4% to 61.1%** (−12.3 percentage points). Pass completion changed less, from 89.3% to 87.5%.
 
-### 3. More shots, but each one worth less: average shot quality (xG/shot) declined
+The decline was already visible at EURO 2024, where Spain averaged 597.5 passes per 90. StatsBomb covered that tournament and both Luis Enrique tournaments, so the change predates the switch in data provider.
 
-- **Evidence**: xG/90 falls 1.78 → 1.62 (-9.0%) despite the rise in shot volume. xG per shot: 0.123 (Luis Enrique) vs 0.097 (Luis de la Fuente).
-- **Visualization**: `03_shot_maps_by_tournament.png` (compare shot marker sizes/spread across tournaments).
-- **Interpretation**: the extra shot volume under de la Fuente comes with lower average shot quality per attempt — more shots from less advantageous positions, not necessarily better chance creation. This tempers finding 2: shots and shots-on-target both rose, but that isn't the same as generating better chances on average.
+### 2. The biggest drop in passing came before the penalty area
 
-### 4. Results improved sharply even as underlying shot-quality metrics did not
+| Completed passes per 90 | Luis Enrique | Luis de la Fuente |
+| --- | ---: | ---: |
+| Progressive passes | 43.5 | 40.7 |
+| Entries into the final third | 63.7 | 46.6 |
+| Entries into the penalty area | 12.4 | 11.3 |
 
-- **Evidence**: Luis Enrique: 4W–3D–3L across 10 matches (40% win rate). Luis de la Fuente: 14W–1D–0L across 15 matches (93% win rate) — including a EURO 2024 and a World Cup 2026 title.
-- **Methodological caveat (important)**: per the project's own ground rules, this is **not** evidence that the tactical shift *caused* the better results. Two eras with different opponents, different squad talent (a generational wave including Yamal, Nico Williams, Pedri's peak years), and different levels of competition depth cannot be separated from "the manager" using this data alone. Treat the style change (findings 1–3) and the results change (finding 4) as two things that happened in the same period, not a demonstrated cause-and-effect.
+Spain made about 17 fewer passes into the final third per 90, yet the difference in passes into the box was only about one. These counts can overlap. Measuring how often a final-third entry led to a box entry would require following individual possessions.
 
-### 5. Territorial shift: from central buildup to wide, higher-up play
+### 3. More shots reached the target because Spain shot more often
 
-- **Evidence**: `04_era_touch_heatmap.png` shows Luis Enrique's touches concentrated through the central channel in Spain's own half and midfield; Luis de la Fuente's touches spread further right and further upfield.
-- **Visualization**: `06_passing_network_comparison.png` — the Luis de la Fuente network (Spain vs Croatia, EURO2024) shows a direct long-range passing connection from right-back straight to the right winger (Carvajal → Yamal) that has no equivalent in the Luis Enrique network (Spain vs Sweden, EURO2020), where the ball moves through the deep central triangle (Laporte–Koke–Busquets–Llorente) before reaching wide areas.
-- **Interpretation**: a visible territorial and structural shift toward using the right flank as a direct outlet, consistent with the emergence of a genuine wide 1v1 threat (Yamal) that Luis Enrique's squads didn't have in the same way.
+Shots rose from **14.5 to 16.9 per 90**, and shots on target rose from **5.45 to 6.10**. Across all attempts, the share on target was almost unchanged at **37.0% versus 36.5%**. The small difference in accuracy gives little support to a claim of improved shooting precision.
 
-### 6. Defensive activity fell, clearances rose
+The tournament breakdown matters here. Spain already averaged 16.6 shots per 90 at EURO 2020. The low figure at the 2022 World Cup (11.3) pulls down Luis Enrique’s average.
 
-- **Evidence**: tackles/90 -17.1%, interceptions/90 -20.9%, recoveries/90 -7.8%, but clearances/90 **+45.2%**.
-- **Interpretation**: read cautiously (small sample) — could reflect facing more sustained direct pressure at times, a deeper defensive block in some matches, or simply variance across 10 vs 15 matches. Worth revisiting once more matches (post-WC2026) are available, and alongside opponent-strength context this dataset doesn't yet encode.
+### 4. The average chance was worth less, but total non-penalty threat held steady
 
----
+Non-penalty expected goals (npxG) per shot fell from **0.103 to 0.087**. The additional attempts offset that decline, leaving both teams at **1.47 npxG per 90** after rounding. Including penalties changes the comparison to 1.71 versus 1.52 model xG per 90.
 
-## What this EDA does not yet answer
+### 5. Opponents took more shots but generated less non-penalty xG
 
-- Player-by-player evolution (e.g., Rodri's or Pedri's individual role change) — `players.csv` supports this but it hasn't been analyzed here yet.
-- Possession-sequence-level detail (buildup → progression → final third → shot chains) — needs the possession-chain table flagged as a gap in the main README.
-- Any opponent-strength adjustment — a weak-Saudi-Arabia performance and a France semi-final are both just "one match" in these averages.
+Opposition shots rose from **5.30 to 7.65 per 90**, while opposition npxG fell from **0.70 to 0.60 per 90**. The later tournaments differed considerably. Spain allowed 0.86 npxG per 90 at EURO 2024 and only 0.37 at the 2026 World Cup.
+
+Spain also made more clearances (10.7 to 15.8 per 90) and fewer interceptions (9.1 to 7.3). Those counts alone cannot establish how deep Spain defended.
+
+### 6. Spain won more often before shootouts
+
+| Manager | W–D–L | Win rate | Goals for–against |
+| --- | ---: | ---: | ---: |
+| Luis Enrique | 3–6–1 | 30.0% | 22–9 |
+| Luis de la Fuente | 14–1–0 | 93.3% | 29–5 |
+
+Spain conceded five goals in the later 15 matches, compared with nine in the earlier 10. A match level after extra time counts as a draw regardless of who advanced. Shootout kicks are excluded from goals and shots.
+
+These results describe two small samples. Opponents, players and time spent leading or trailing varied across tournaments. The comparison cannot isolate the manager’s effect or establish that reducing pass volume caused more wins.
+
+## How to reproduce the comparison
+
+Use [the match table](Data/processed/spain_matches.csv) and group by `era` or `tournament`. The [event table](Data/processed/spain_events.csv) provides the underlying actions. See the [dataset definitions](README_dataset.md) and [dashboard migration notes](DASHBOARD_MIGRATION.md) for counting rules and changes from the original export.
+
+- **Per 90** — Calculate `90 × value / minutes` for each match, then average those rates. Each match receives equal weight. The table uses 90 minutes for regulation and 120 for extra time.
+- **Pass share** — Average `possession_pass_share` across matches. This estimates possession from pass attempts. It does not measure time on the ball.
+- **Shot accuracy** — Divide total `shots_on_target` by total `shots`. Blocked shots do not count as on target.
+- **Chance quality** — Divide total `npxg_model` by total `np_shots`. Use the same model for both eras and the `opp_` columns for opponents.
+- **Coverage** — StatsBomb covers the first 17 matches. WhoScored via nlbair/wc2026-events covers the final eight. Carries are unavailable for 2026, so a full-era comparison of ball carrying would be misleading.
