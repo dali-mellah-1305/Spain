@@ -6,7 +6,7 @@ UEFA Euro 2020, FIFA World Cup 2022, UEFA Euro 2024 and FIFA World Cup 2026.
 ## Quick start
 
 ```bash
-pip install -r app/requirements.txt
+pip install -r requirements.txt
 streamlit run app/streamlit_app.py
 ```
 

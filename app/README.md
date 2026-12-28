@@ -8,7 +8,7 @@ for the harmonised definitions.
 ## Run and verify
 
 ```bash
-pip install -r app/requirements.txt
+pip install -r requirements.txt
 streamlit run app/streamlit_app.py
 python scripts/validate.py Data/processed
 python -m pytest -q
@@ -121,4 +121,4 @@ coordinate system supplied by the CSV. All pitches use `pitch_type="statsbomb"`.
 
 Set the Streamlit entry point to `app/streamlit_app.py`. Deploy the two
 files in `Data/processed/` alongside the app and install
-`app/requirements.txt`.
+`requirements.txt`.
